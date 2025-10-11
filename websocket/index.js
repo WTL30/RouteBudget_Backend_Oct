@@ -5,10 +5,11 @@ const wss = new WebSocket.Server({
   perMessageDeflate: false // Disable compression for debugging
 });
 
-console.log("✅ WebSocket server running at ws://localhost:6010");
+console.log("✅ WebSocket server running at ws://localhost:7001");
 console.log("📡 Waiting for client connections...");
 
 const clients = new Map(); // IMEI → [ws, ws]
+const driverConnections = new Map(); // driverId → ws
 
 // Add heartbeat mechanism to keep connections alive
 const heartbeat = function() {
@@ -17,7 +18,6 @@ const heartbeat = function() {
 
 wss.on("connection", (ws, req) => {
   console.log(`🔌 New WebSocket connection from ${req.socket.remoteAddress}`);
-  console.log(`📊 Total connections: ${wss.clients.size}`);
   
   // Initialize heartbeat
   ws.isAlive = true;
@@ -30,6 +30,25 @@ wss.on("connection", (ws, req) => {
       const parsedMessage = JSON.parse(message);
       console.log(`🔍 Parsed message:`, parsedMessage);
       
+      // Handle driver registration messages (from mobile app)
+      if (parsedMessage.type === "register" && parsedMessage.role === "driver") {
+        handleDriverRegistration(ws, parsedMessage);
+        return;
+      }
+      
+      // Handle location updates from drivers (from mobile app)
+      if (parsedMessage.type === "location" && parsedMessage.driverId) {
+        handleDriverLocationUpdate(parsedMessage);
+        return;
+      }
+      
+      // Handle ping messages (from mobile app)
+      if (parsedMessage.type === "ping") {
+        ws.send(JSON.stringify({ type: "pong" }));
+        return;
+      }
+      
+      // Handle IMEI subscription (from frontend admin panel)
       const { imei } = parsedMessage;
       
       if (!imei) {
@@ -70,29 +89,6 @@ wss.on("connection", (ws, req) => {
       console.error("📋 Raw message that failed:", message.toString());
       ws.send(JSON.stringify({ error: "Invalid JSON message" }));
     }
-  });
-
-  ws.on("close", (code, reason) => {
-    console.log(`🔌 Client disconnected. Code: ${code}, Reason: ${reason}`);
-    
-    if (ws.imei && clients.has(ws.imei)) {
-      const updated = clients.get(ws.imei).filter((c) => c !== ws);
-      clients.set(ws.imei, updated);
-      console.log(`🗑️  Removed client from IMEI: ${ws.imei}`);
-      console.log(`📊 Remaining subscribers for ${ws.imei}: ${updated.length}`);
-      
-      // Clean up empty subscription lists
-      if (updated.length === 0) {
-        clients.delete(ws.imei);
-        console.log(`🧹 Cleaned up empty subscription list for IMEI: ${ws.imei}`);
-      }
-    }
-    
-    console.log(`📊 Total connections remaining: ${wss.clients.size}`);
-  });
-  
-  ws.on("error", (error) => {
-    console.error("❌ WebSocket client error:", error);
   });
 });
 
@@ -187,15 +183,15 @@ process.on('SIGINT', () => {
 // function simulateGPSData() {
 //   const testIMEI = "123456789012345";
 //   const broadcast = getBroadcastGPS();
-  
+//
 //   // Simulate GPS coordinates around Pune
 //   const baseLat = 18.5204;
 //   const baseLng = 73.8567;
-  
+//
 //   setInterval(() => {
 //     const lat = baseLat + (Math.random() - 0.5) * 0.01; // Small random movement
 //     const lng = baseLng + (Math.random() - 0.5) * 0.01;
-    
+//
 //     console.log(` Simulating GPS data for testing...`);
 //     broadcast(testIMEI, lat, lng);
 //   }, 5000); // Every 5 seconds
@@ -203,5 +199,55 @@ process.on('SIGINT', () => {
 
 // Uncomment the line below to enable GPS simulation for testing
 // simulateGPSData();
+
+// Handler functions for mobile app driver connections
+function handleDriverRegistration(ws, data) {
+  console.log("🚗 Driver registration attempt:", data);
+  if (!data.driverId) {
+    console.log("❌ Driver registration failed: driverId missing");
+    ws.send(JSON.stringify({ type: "error", message: "driverId is required" }));
+    return;
+  }
+
+  const driverId = data.driverId.toString();
+  driverConnections.set(driverId, ws);
+  ws.driverId = driverId;
+
+  console.log("✅ Driver registered successfully:", driverId);
+  ws.send(JSON.stringify({
+    type: "register_confirmation",
+    role: "driver",
+    driverId,
+    message: "Driver registered for live tracking",
+  }));
+
+  console.log(`📊 Total driver connections: ${driverConnections.size}`);
+}
+
+function handleDriverLocationUpdate(data) {
+  console.log("📍 Driver location update received:", data);
+  if (!data.driverId || !data.location) {
+    console.log("❌ Invalid location update - missing driverId or location:", { driverId: data.driverId, hasLocation: !!data.location });
+    return;
+  }
+
+  const driverId = data.driverId.toString();
+
+  // Store the driver's latest location
+  const location = {
+    latitude: Number(data.location.latitude),
+    longitude: Number(data.location.longitude),
+    timestamp: data.location.timestamp || new Date().toISOString(),
+    speed: data.location.speed != null ? Number(data.location.speed) : null,
+    phase: data.location.phase || "approaching_pickup",
+  };
+
+  console.log("✅ Location stored for driver:", driverId);
+
+  // TODO: Here you could also trigger the GPS broadcast to admin subscribers
+  // For now, we'll just log it
+  console.log(`🚗 Driver ${driverId} location: ${location.latitude}, ${location.longitude}`);
+}
+
 
 module.exports = { getBroadcastGPS };

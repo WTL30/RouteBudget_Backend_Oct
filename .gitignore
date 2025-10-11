@@ -42,8 +42,6 @@ coverage/
 *.swo
 *.bak
 
-.env 
-.env.example
-.env*
+
 
 /generated/prisma

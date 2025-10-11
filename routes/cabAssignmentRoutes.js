@@ -4,6 +4,7 @@ const { assignCab, getAssignCab, unassignCab,getAssignDriver,EditDriverProfile, 
 const { getCompletedTripsByDriver, getMyCompletedTrips } = require('../controllers/driverTripsController')
 const { authMiddleware, isAdmin } = require("../middleware/authMiddleware");
 const { driverAuthMiddleware } = require("../middleware/driverAuthMiddleware");
+const { adminOrDriverAuth, isAdminOrSelfDriver } = require("../middleware/adminOrDriverAuth");
 const upload  = require("../middleware/uploadFields")
 // ✅ Assign a Cab to a Driver
 router.post('/', authMiddleware,isAdmin ,assignCab)
@@ -43,8 +44,8 @@ router.get('/cabs/:cabId/expenses/export', authMiddleware, isAdmin, exportCabExp
 // List only this admin's cabs
 router.get('/admin-cabs', authMiddleware, isAdmin, getAdminCabs)
 
-// Driver completed trips (admin-side, driverId wise)
-router.get('/driver/:driverId/completed', authMiddleware, isAdmin, getCompletedTripsByDriver)
+// Driver completed trips: allow Admins (any driverId) OR Driver token matching :driverId
+router.get('/driver/:driverId/completed', adminOrDriverAuth, isAdminOrSelfDriver, getCompletedTripsByDriver)
 
 // Driver self completed trips
 router.get('/driver/me/completed', driverAuthMiddleware, getMyCompletedTrips)

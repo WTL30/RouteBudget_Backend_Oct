@@ -24,10 +24,9 @@ const http = require("http");
 
 const {connectDB , sequelize} = require("./config/db.js")
 
-const { setupWebSocketServer } = require("./routes/websocketRoute");
 const fastagRoutes = require('./routes/fastagRoutes');
 
-console.log("setupWebSocketServer:", setupWebSocketServer); 
+console.log("Starting RouteBudget Backend Server..."); 
 
 
 // Initialize Express app and server
@@ -160,16 +159,18 @@ app.use((err, req, res, next) => {
 
 // Start server
 server.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`🚀 HTTP Server running on http://localhost:${PORT}`);
 
-  // Initialize WebSocket server AFTER HTTP server is listening
-  const { setupWebSocketServer } = require("./routes/websocketRoute");
+  // Initialize standalone WebSocket server on port 6010
+  const { getBroadcastGPS } = require("./websocket/index.js");
   const { setBroadcastGPS, setLatestGPS } = require("./websocketInstance");
 
-  const { broadcastGPS, latestGPS } = setupWebSocketServer(server);
-  setBroadcastGPS(broadcastGPS);
-  setLatestGPS(latestGPS);
+  // Initialize the standalone WebSocket server
+  const wsServer = require("./websocket/index.js");
+  
+  // Set up the broadcast function for GPS data
+  setBroadcastGPS(getBroadcastGPS());
 
-  console.log("✅ WebSocket server initialized successfully");
-  console.log("WebSocket server methods:", typeof broadcastGPS, typeof latestGPS);
+  console.log("✅ Standalone WebSocket server initialized on port 6010");
+  console.log("✅ Backend server setup complete!");
 });
