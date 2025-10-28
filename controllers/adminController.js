@@ -420,7 +420,7 @@ const updateSubAdmin = async (req, res) => {
 
     console.log("Updating subadmin with ID:", subAdminId);
     console.log("Body:", req.body);
-    console.log("File:", req.file);
+    console.log("Files:", Object.keys(req.files || {}));
 
     // 1. Check if sub-admin exists
     const existingSubAdmin = await Admin.findByPk(subAdminId);
@@ -452,10 +452,15 @@ const updateSubAdmin = async (req, res) => {
     if (companyLogo) updateData.companyLogo = companyLogo;
     if (signature) updateData.signature = signature;
 
-    // ✅ Save file path if uploaded (local upload)
-    if (req.file) {
-      updateData.profileImage = `/uploads/profileImages/${req.file.filename}`;
-    }
+    // ✅ Handle multipart uploads via uploadFields middleware
+    // Prefer newly uploaded files over body values if present
+    const uploadedProfile = req.files?.profileImage?.[0]?.path;
+    const uploadedLogo = req.files?.companyLogo?.[0]?.path;
+    const uploadedSignature = req.files?.signature?.[0]?.path;
+
+    if (uploadedProfile) updateData.profileImage = uploadedProfile;
+    if (uploadedLogo) updateData.companyLogo = uploadedLogo;
+    if (uploadedSignature) updateData.signature = uploadedSignature;
 
     // Hash password if provided
     if (password) {

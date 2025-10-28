@@ -23,6 +23,8 @@ const bodyParser = require("body-parser");
 const http = require("http");
 
 const {connectDB , sequelize} = require("./config/db.js")
+const { setupWebSocketServer } = require("./routes/websocketRoute")
+const { setBroadcastGPS, setLatestGPS } = require("./websocketInstance")
 
 const fastagRoutes = require('./routes/fastagRoutes');
 
@@ -160,17 +162,15 @@ app.use((err, req, res, next) => {
 // Start server
 server.listen(PORT, () => {
   console.log(`🚀 HTTP Server running on http://localhost:${PORT}`);
+  // Attach WebSocket server to the same HTTP server (enables wss on the same domain/port)
+  try {
+    const { broadcastGPS, latestGPS } = setupWebSocketServer(server)
+    setBroadcastGPS(broadcastGPS)
+    setLatestGPS(latestGPS)
+    console.log("✅ WebSocket server attached to HTTP server (same domain/port)")
+  } catch (e) {
+    console.error("❌ Failed to initialize WebSocket server:", e)
+  }
 
-  // Initialize standalone WebSocket server on port 6010
-  const { getBroadcastGPS } = require("./websocket/index.js");
-  const { setBroadcastGPS, setLatestGPS } = require("./websocketInstance");
-
-  // Initialize the standalone WebSocket server
-  const wsServer = require("./websocket/index.js");
-  
-  // Set up the broadcast function for GPS data
-  setBroadcastGPS(getBroadcastGPS());
-
-  console.log("✅ Standalone WebSocket server initialized on port 6010");
   console.log("✅ Backend server setup complete!");
 });

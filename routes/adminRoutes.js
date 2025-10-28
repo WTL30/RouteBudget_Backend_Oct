@@ -45,7 +45,7 @@ router.get("/get-free-trial-subAdmins", getFreeTrialSubAdmins);
 router.get("/sub-admin-count", totalSubAdminCount);
 router.get("/getAllSubAdmins", getAllSubAdmins);
 router.get("/getSubAdmin/:id", getSubAdminById);
-router.put("/updateSubAdmin/:id", updateSubAdmin);
+router.put("/updateSubAdmin/:id", uploadFields, updateSubAdmin);
 router.delete("/deleteSubAdmin/:id", deleteSubAdmin);
 router.put("/toggle-block/:id", toggleBlockStatus);
 
